@@ -1,10 +1,11 @@
-import { Bar } from "react-chartjs-2";
+import { Bar, Doughnut } from "react-chartjs-2";
 import "chart.js/auto";
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import {
   Chart as ChartJS,
   BarElement,
+  ArcElement,
   CategoryScale,
   LinearScale,
   Tooltip,
@@ -13,6 +14,7 @@ import {
 
 ChartJS.register(
   BarElement,
+  ArcElement,
   CategoryScale,
   LinearScale,
   Tooltip,
@@ -27,9 +29,16 @@ function AdminDashboard() {
     temples: 0,
     bookings: 0,
     donations: 0,
+    pendingDonations: 0,
+    failedDonations: 0,
     reviews: 0,
+    users: 0,
+    confirmedBookings: 0,
+    completedBookings: 0,
+    cancelledBookings: 0,
     auditLogs: 0,
     totalRevenue: 0,
+    averageRating: 0,
     topTemples: []
   });
 
@@ -53,12 +62,13 @@ function AdminDashboard() {
   }, []);
 
   const data = {
-  labels: ["Temples", "Bookings", "Donations", "Reviews", "Audit Logs"],
+  labels: ["Temples", "Users", "Bookings", "Paid Donations", "Reviews", "Audit Logs"],
   datasets: [
     {
       label: "Total",
       data: [
         stats.temples,
+        stats.users,
         stats.bookings,
         stats.donations,
         stats.reviews,
@@ -68,6 +78,31 @@ function AdminDashboard() {
     }
   ]
 };
+
+  const bookingStatusData = {
+    labels: ["Confirmed", "Completed", "Cancelled"],
+    datasets: [{
+      data: [stats.confirmedBookings, stats.completedBookings, stats.cancelledBookings],
+      backgroundColor: ["#16856b", "#3973a8", "#c85b4b"],
+      borderWidth: 0
+    }]
+  };
+
+  const metrics = [
+    ["Temples", stats.temples],
+    ["Registered users", stats.users],
+    ["Total bookings", stats.bookings],
+    ["Confirmed bookings", stats.confirmedBookings],
+    ["Completed visits", stats.completedBookings],
+    ["Cancelled bookings", stats.cancelledBookings],
+    ["Paid donations", stats.donations],
+    ["Pending donations", stats.pendingDonations],
+    ["Failed donations", stats.failedDonations],
+    ["Donation revenue", `₹${stats.totalRevenue}`],
+    ["Reviews", stats.reviews],
+    ["Average rating", stats.reviews ? `${stats.averageRating}/5` : "—"],
+    ["Audit logs", stats.auditLogs]
+  ];
 
   if (loading) {
     return (
@@ -89,90 +124,53 @@ function AdminDashboard() {
         <div className="alert alert-warning shadow-sm border-0">{error}</div>
       ) : null}
 
-      {/* Stats Cards */}
-      <div className="row mb-4">
-
-        <div className="col-md-4">
-          <div className="card text-center shadow">
-            <div className="card-body">
-              <h5>Temples</h5>
-              <h3>{stats.temples}</h3>
+      <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 mb-4">
+        {metrics.map(([label, value]) => (
+          <div className="col" key={label}>
+            <div className="card h-100 border-0 shadow-sm">
+              <div className="card-body">
+                <div className="text-muted small">{label}</div>
+                <div className="h3 mb-0 mt-2">{value}</div>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="col-md-4">
-          <div className="card text-center shadow bg-warning">
-            <div className="card-body">
-              <h5>Donations</h5>
-              <h3>{stats.donations}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4">
-          <div className="card text-center shadow bg-success text-white">
-            <div className="card-body">
-              <h5>Total Bookings</h5>
-              <h3>{stats.bookings}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4 mt-3">
-          <div className="card text-center shadow border-0 bg-light">
-            <div className="card-body">
-              <h5>Total Revenue</h5>
-              <h3>₹{stats.totalRevenue}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4 mt-3">
-          <div className="card text-center shadow border-0 bg-light">
-            <div className="card-body">
-              <h5>Reviews</h5>
-              <h3>{stats.reviews}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4 mt-3">
-          <div className="card text-center shadow border-0 bg-light">
-            <div className="card-body">
-              <h5>Audit Logs</h5>
-              <h3>{stats.auditLogs}</h3>
-            </div>
-          </div>
-        </div>
-
+        ))}
       </div>
 
-      {/* Graph */}
-      <div
-  className="card p-3 shadow"
-  style={{
-    maxWidth: "650px",
-    height: "300px",
-    margin: "20px auto"
-  }}
->
-  <Bar
-  data={data}
-  options={{
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: true,
-        position: "top"
-      }
-    }
-  }}
-/>
-</div>
+      <div className="row g-3 mb-4">
+        <div className="col-lg-8">
+          <div className="card h-100 border-0 shadow-sm p-3">
+            <h4 className="h6 mb-3">Platform totals</h4>
+            <div style={{ height: 280 }}>
+              <Bar
+                data={data}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { display: false } }
+                }}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="col-lg-4">
+          <div className="card h-100 border-0 shadow-sm p-3">
+            <h4 className="h6 mb-3">Booking status</h4>
+            <div style={{ height: 280 }}>
+              <Doughnut
+                data={bookingStatusData}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { position: "bottom" } }
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
 
-      <div className="card p-3 shadow mt-4">
+      <div className="card p-3 border-0 shadow-sm">
         <h4 className="mb-3">Top Temples By Booking</h4>
         {stats.topTemples?.length ? (
           <ul className="list-group list-group-flush">

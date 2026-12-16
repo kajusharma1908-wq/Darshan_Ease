@@ -3,6 +3,7 @@ const Donation = require("../models/Donation");
 const Temple = require("../models/Temple");
 const Review = require("../models/Review");
 const AuditLog = require("../models/AuditLog");
+const User = require("../models/User");
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -39,7 +40,7 @@ exports.getDashboard = async (req, res) => {
 exports.getAdminStats = async (req, res) => {
   try {
 
-    const [temples, bookings, donations, reviews, totalRevenue, auditLogs, topTemples] = await Promise.all([
+    const [temples, bookings, donations, reviews, donationSummary, auditLogs, topTemples, users, bookingStatuses, pendingDonations, failedDonations, ratingSummary] = await Promise.all([
       Temple.countDocuments(),
       Booking.countDocuments(),
       Donation.countDocuments({ paymentStatus: "paid" }),
@@ -54,16 +55,36 @@ exports.getAdminStats = async (req, res) => {
         { $group: { _id: "$templeName", bookings: { $sum: 1 } } },
         { $sort: { bookings: -1 } },
         { $limit: 5 }
+      ]),
+      User.countDocuments(),
+      Booking.aggregate([
+        { $group: { _id: "$status", count: { $sum: 1 } } }
+      ]),
+      Donation.countDocuments({ paymentStatus: "pending" }),
+      Donation.countDocuments({ paymentStatus: "failed" }),
+      Review.aggregate([
+        { $group: { _id: null, average: { $avg: "$rating" } } }
       ])
     ]);
+
+    const bookingCounts = Object.fromEntries(
+      bookingStatuses.map(({ _id, count }) => [_id, count])
+    );
 
     res.json({
       temples,
       bookings,
       donations,
+      pendingDonations,
+      failedDonations,
       reviews,
+      users,
+      confirmedBookings: bookingCounts.confirmed || 0,
+      completedBookings: bookingCounts.completed || 0,
+      cancelledBookings: bookingCounts.cancelled || 0,
       auditLogs,
-      totalRevenue: totalRevenue[0]?.total || 0,
+      totalRevenue: donationSummary[0]?.total || 0,
+      averageRating: Number((ratingSummary[0]?.average || 0).toFixed(1)),
       topTemples,
     });
 
